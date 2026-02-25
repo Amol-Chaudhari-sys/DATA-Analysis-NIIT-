@@ -1,138 +1,236 @@
-import tkinter as tk
-from tkinter import messagebox
+import customtkinter as ctk
 import json
 import os
 import random
+from datetime import datetime
+from tkinter import messagebox
+
+# ---------------- SETTINGS ----------------
+
+ctk.set_appearance_mode("dark")
+ctk.set_default_color_theme("blue")
 
 DATA_FILE = "bank_data.json"
 
-# Load existing data
-def load_data():
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r") as file:
-            return json.load(file)
-    return {}
 
-# Save data
-def save_data(data):
-    with open(DATA_FILE, "w") as file:
-        json.dump(data, file)
+# ---------------- BANK LOGIC (OOP) ----------------
 
-# Generate account number
-def generate_account_number():
-    return str(random.randint(10000, 99999))
+class BankSystem:
+    def __init__(self):
+        self.data = self.load_data()
 
-# Create account
-def create_account():
-    name = entry_name.get()
-    initial_deposit = entry_amount.get()
+    def load_data(self):
+        if not os.path.exists(DATA_FILE):
+            data = {
+                "admins": {"admin": "admin123"},
+                "users": {}
+            }
+            self.save_data_file(data)
+            return data
 
-    if not name or not initial_deposit:
-        messagebox.showerror("Error", "All fields are required!")
-        return
+        try:
+            with open(DATA_FILE, "r") as file:
+                return json.load(file)
+        except:
+            return {"admins": {"admin": "admin123"}, "users": {}}
 
-    try:
-        initial_deposit = float(initial_deposit)
-    except ValueError:
-        messagebox.showerror("Error", "Enter valid amount!")
-        return
+    def save_data_file(self, data):
+        with open(DATA_FILE, "w") as file:
+            json.dump(data, file, indent=4)
 
-    data = load_data()
-    acc_no = generate_account_number()
+    def save(self):
+        self.save_data_file(self.data)
 
-    data[acc_no] = {
-        "name": name,
-        "balance": initial_deposit
-    }
+    def register_user(self, username, password):
+        if username in self.data["users"]:
+            return False
 
-    save_data(data)
+        account_number = str(random.randint(10000, 99999))
 
-    messagebox.showinfo("Success", f"Account created!\nAccount No: {acc_no}")
-    entry_name.delete(0, tk.END)
-    entry_amount.delete(0, tk.END)
+        self.data["users"][username] = {
+            "password": password,
+            "account_number": account_number,
+            "balance": 0.0,
+            "history": []
+        }
 
-# Deposit money
-def deposit():
-    acc_no = entry_acc.get()
-    amount = entry_amount.get()
+        self.save()
+        return account_number
 
-    data = load_data()
+    def login(self, username, password, role):
+        if role == "Admin":
+            return username in self.data["admins"] and self.data["admins"][username] == password
 
-    if acc_no not in data:
-        messagebox.showerror("Error", "Account not found!")
-        return
+        if role == "User":
+            return username in self.data["users"] and self.data["users"][username]["password"] == password
 
-    try:
-        amount = float(amount)
-    except ValueError:
-        messagebox.showerror("Error", "Enter valid amount!")
-        return
+        return False
 
-    data[acc_no]["balance"] += amount
-    save_data(data)
+    def deposit(self, username, amount):
+        self.data["users"][username]["balance"] += amount
+        self.add_history(username, f"Deposited ${amount}")
+        self.save()
 
-    messagebox.showinfo("Success", "Deposit successful!")
+    def withdraw(self, username, amount):
+        if self.data["users"][username]["balance"] >= amount:
+            self.data["users"][username]["balance"] -= amount
+            self.add_history(username, f"Withdrew ${amount}")
+            self.save()
+            return True
+        return False
 
-# Withdraw money
-def withdraw():
-    acc_no = entry_acc.get()
-    amount = entry_amount.get()
+    def get_balance(self, username):
+        return self.data["users"][username]["balance"]
 
-    data = load_data()
+    def add_history(self, username, action):
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        self.data["users"][username]["history"].append(f"{timestamp} - {action}")
 
-    if acc_no not in data:
-        messagebox.showerror("Error", "Account not found!")
-        return
+    def get_history(self, username):
+        return self.data["users"][username]["history"]
 
-    try:
-        amount = float(amount)
-    except ValueError:
-        messagebox.showerror("Error", "Enter valid amount!")
-        return
 
-    if data[acc_no]["balance"] < amount:
-        messagebox.showerror("Error", "Insufficient balance!")
-        return
+# ---------------- UI (OOP) ----------------
 
-    data[acc_no]["balance"] -= amount
-    save_data(data)
+class BankApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
 
-    messagebox.showinfo("Success", "Withdrawal successful!")
+        self.bank = BankSystem()
+        self.current_user = None
+        self.current_role = None
 
-# Check balance
-def check_balance():
-    acc_no = entry_acc.get()
-    data = load_data()
+        self.title("Modern Bank System")
+        self.geometry("500x600")
 
-    if acc_no not in data:
-        messagebox.showerror("Error", "Account not found!")
-        return
+        self.show_login()
 
-    balance = data[acc_no]["balance"]
-    messagebox.showinfo("Balance", f"Current Balance: {balance}")
+    def clear(self):
+        for widget in self.winfo_children():
+            widget.destroy()
 
-# UI Setup
-root = tk.Tk()
-root.title("Mini Bank System")
-root.geometry("400x400")
+    # ---------------- LOGIN SCREEN ----------------
 
-tk.Label(root, text="Mini Bank System", font=("Arial", 16, "bold")).pack(pady=10)
+    def show_login(self):
+        self.clear()
 
-tk.Label(root, text="Account Number").pack()
-entry_acc = tk.Entry(root)
-entry_acc.pack()
+        ctk.CTkLabel(self, text="Bank Login", font=("Arial", 26)).pack(pady=30)
 
-tk.Label(root, text="Name (for new account)").pack()
-entry_name = tk.Entry(root)
-entry_name.pack()
+        self.username_entry = ctk.CTkEntry(self, placeholder_text="Username")
+        self.username_entry.pack(pady=10)
 
-tk.Label(root, text="Amount").pack()
-entry_amount = tk.Entry(root)
-entry_amount.pack()
+        self.password_entry = ctk.CTkEntry(self, placeholder_text="Password", show="*")
+        self.password_entry.pack(pady=10)
 
-tk.Button(root, text="Create Account", command=create_account).pack(pady=5)
-tk.Button(root, text="Deposit", command=deposit).pack(pady=5)
-tk.Button(root, text="Withdraw", command=withdraw).pack(pady=5)
-tk.Button(root, text="Check Balance", command=check_balance).pack(pady=5)
+        self.role_option = ctk.CTkOptionMenu(self, values=["User", "Admin"])
+        self.role_option.pack(pady=10)
 
-root.mainloop()
+        ctk.CTkButton(self, text="Login", command=self.handle_login).pack(pady=10)
+        ctk.CTkButton(self, text="Register (User)", command=self.handle_register).pack(pady=5)
+
+    def handle_login(self):
+        username = self.username_entry.get().strip()
+        password = self.password_entry.get().strip()
+        role = self.role_option.get()
+
+        if not username or not password:
+            messagebox.showerror("Error", "All fields required")
+            return
+
+        if self.bank.login(username, password, role):
+            self.current_user = username
+            self.current_role = role
+            self.show_dashboard()
+        else:
+            messagebox.showerror("Error", "Invalid Credentials")
+
+    def handle_register(self):
+        username = self.username_entry.get().strip()
+        password = self.password_entry.get().strip()
+
+        if not username or not password:
+            messagebox.showerror("Error", "All fields required")
+            return
+
+        account_number = self.bank.register_user(username, password)
+
+        if account_number:
+            messagebox.showinfo("Success", f"Account Created!\nAccount No: {account_number}")
+        else:
+            messagebox.showerror("Error", "Username already exists")
+
+    # ---------------- DASHBOARD ----------------
+
+    def show_dashboard(self):
+        self.clear()
+
+        ctk.CTkLabel(self, text=f"Welcome {self.current_user}", font=("Arial", 22)).pack(pady=20)
+
+        if self.current_role == "User":
+            ctk.CTkButton(self, text="Deposit", command=self.deposit_screen).pack(pady=8)
+            ctk.CTkButton(self, text="Withdraw", command=self.withdraw_screen).pack(pady=8)
+            ctk.CTkButton(self, text="Check Balance", command=self.show_balance).pack(pady=8)
+            ctk.CTkButton(self, text="Transaction History", command=self.show_history).pack(pady=8)
+
+        else:
+            total_users = len(self.bank.data["users"])
+            ctk.CTkLabel(self, text=f"Admin Panel\nTotal Users: {total_users}",
+                         font=("Arial", 16)).pack(pady=20)
+
+        ctk.CTkButton(self, text="Logout", command=self.show_login).pack(pady=30)
+
+    # ---------------- USER ACTIONS ----------------
+
+    def deposit_screen(self):
+        amount = self.get_amount_input("Deposit Amount")
+        if amount is None:
+            return
+
+        self.bank.deposit(self.current_user, amount)
+        messagebox.showinfo("Success", "Deposit Successful")
+
+    def withdraw_screen(self):
+        amount = self.get_amount_input("Withdraw Amount")
+        if amount is None:
+            return
+
+        if self.bank.withdraw(self.current_user, amount):
+            messagebox.showinfo("Success", "Withdrawal Successful")
+        else:
+            messagebox.showerror("Error", "Insufficient Balance")
+
+    def show_balance(self):
+        balance = self.bank.get_balance(self.current_user)
+        messagebox.showinfo("Balance", f"Current Balance: ${balance:.2f}")
+
+    def show_history(self):
+        history = self.bank.get_history(self.current_user)
+        if not history:
+            messagebox.showinfo("History", "No transactions yet.")
+        else:
+            messagebox.showinfo("Transaction History", "\n".join(history))
+
+    # ---------------- HELPER ----------------
+
+    def get_amount_input(self, title):
+        dialog = ctk.CTkInputDialog(text="Enter amount:", title=title)
+        value = dialog.get_input()
+
+        if value is None:
+            return None
+
+        try:
+            amount = float(value)
+            if amount <= 0:
+                raise ValueError
+            return amount
+        except:
+            messagebox.showerror("Error", "Enter valid positive number")
+            return None
+
+
+# ---------------- RUN APP ----------------
+
+if __name__ == "__main__":
+    app = BankApp()
+    app.mainloop()

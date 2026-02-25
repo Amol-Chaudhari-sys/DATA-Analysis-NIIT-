@@ -1,0 +1,26 @@
+{
+    "admins": {
+        "admin": "admin123"
+    },
+    "users": {
+        "amol": {
+            "password": "1234",
+            "account_number": "79991",
+            "balance": 99999924089.0,
+            "history": [
+                "2026-02-25 22:22:29 - Deposited $99999924212.0",
+                "2026-02-25 22:22:40 - Withdrew $123.0"
+            ]
+        },
+        "Aishwarya": {
+            "password": "1234",
+            "account_number": "87474",
+            "balance": 12349766.0,
+            "history": [
+                "2026-02-25 22:25:03 - Deposited $12349876.0",
+                "2026-02-25 22:25:20 - Withdrew $45.0",
+                "2026-02-25 22:25:27 - Withdrew $65.0"
+            ]
+        }
+    }
+}
